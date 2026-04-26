@@ -13,6 +13,7 @@ import {
   SUGGESTION_PROMPT,
 } from "./prompts/defaults";
 import { exportSession } from "./services/export";
+import { getChatResponse, transcribeAudio } from "./services/groq";
 
 const SESSION_API_KEY = "twinmind_api_key";
 
@@ -42,7 +43,7 @@ export default function App() {
   });
 
   const handleAppError = useCallback((message) => {
-    void message;
+    console.error("[TwinMind error]", message);
   }, []);
 
   const { isRecording, startRecording, stopRecording } = useAudioRecorder({
@@ -98,6 +99,7 @@ export default function App() {
       const { blob, timestamp } = transcriptionQueueRef.current.shift();
       try {
         const fullText = await transcribeAudio(blob, apiKeyRef.current);
+        console.log("[transcribe] result:", fullText);
         const trimmed = fullText.trim();
         if (!trimmed) continue;
 
@@ -108,7 +110,8 @@ export default function App() {
           lastWordCountRef.current = words.length;
           setTranscript((p) => [...p, { text: newWords.join(" "), timestamp }]);
         }
-      } catch {
+      } catch (e) {
+        console.error("[transcribe] error:", e);
         // Transcription failed for this chunk; continue processing the queue
       }
     }
@@ -120,8 +123,10 @@ export default function App() {
   const handleAudioChunk = useCallback(
     (blob) => {
       if (!apiKeyRef.current) {
+        console.warn("[chunk] no api key");
         return;
       }
+      console.log("[chunk] received, size:", blob.size);
       transcriptionQueueRef.current.push({ blob, timestamp: new Date().toISOString() });
       processTranscriptionQueue();
     },
